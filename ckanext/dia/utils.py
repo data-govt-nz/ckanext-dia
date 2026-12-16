@@ -44,9 +44,8 @@ def cleanup_datastore(include_deleted_datasets=False,
         print("User is not authorized to perform this action.")
         sys.exit(1)
 
-    # query datastore to get all resources from the _table_metadata
     print("Loading metadata records from datastore")
-    all_datastore_tables = _get_all_datastore_tables(context)
+    all_datastore_tables = _get_all_datastore_tables()
 
     if dry_run:
         print('DRY RUN: nothing will be deleted')
@@ -112,7 +111,7 @@ def cleanup_datastore(include_deleted_datasets=False,
                   _human_size(would_delete_bytes)))
         return
 
-    updated_table_count = len(_get_all_datastore_tables(context))
+    updated_table_count = len(_get_all_datastore_tables())
 
     print('Cleanup complete!')
     print('Total datastore tables before: {} and after: {}'.format(
@@ -126,16 +125,16 @@ def cleanup_datastore(include_deleted_datasets=False,
               .format(failed_deletes))
 
 
-def _get_all_datastore_tables(context):
-    result_set = logic.get_action('datastore_search')(
-        context,
-        {
-            'resource_id': '_table_metadata',
-            'limit': 50000,  # arbitrarily high, but default limit is 100
-        }
-    )
+def _get_all_datastore_tables():
+    """
+    List the DataStore tables, leaving out aliases.
 
-    return result_set.get('records', [])
+    This reads the database through the backend, because CKAN 2.11.8 stopped
+    datastore_search from reading _table_metadata (GHSA-4wqx-fh63-wx7x).
+    """
+    from ckanext.datastore.backend import DatastoreBackend
+    return [{'name': name, 'alias_of': None}
+            for name in DatastoreBackend.get_active_backend().get_all_ids()]
 
 
 def _delete_orphans(context, resource_id_list):
